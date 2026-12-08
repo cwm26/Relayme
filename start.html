@@ -95,6 +95,11 @@
   .chip.tok { background: #fff; border-color: var(--field-border); color: var(--ink); padding: 6px 12px; }
   .chip.tok::before { content: "+\00a0"; color: var(--steel); font-weight: 700; }
   .chip.tok:hover { border-color: var(--navy); }
+  .sn-choices { margin-top: 0; }
+  .sn-choices .chip { min-width: 84px; font-size: 15px; padding: 9px 20px; }
+  .chip[aria-checked=true] { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .chip[aria-checked=true]::before { content: "\2713\00a0"; }
+  .field.invalid .sn-choices .chip { border-color: var(--error); }
   .fill-label { margin: 14px 0 0; font-size: 14px; font-weight: 600; color: var(--muted); }
   .fill-label + .chips { margin-top: 8px; }
   .fill-hint { margin: 10px 0 0; }
@@ -229,6 +234,15 @@
         <label for="company">Company name</label>
         <input id="company" type="text" autocomplete="organization" placeholder="Acme Inc." required>
         <div class="field-error">Enter your company name.</div>
+      </div>
+      <div class="field" data-field="sales_navigator">
+        <span class="lab" id="sn-lab">Do you have LinkedIn Sales Navigator?</span>
+        <span class="hint">It&rsquo;s LinkedIn&rsquo;s paid sales subscription. With it, we can add a short note to your connection requests. Not sure? Choose No.</span>
+        <div class="chips sn-choices" id="sn-choices" role="radiogroup" aria-labelledby="sn-lab">
+          <button type="button" class="chip" role="radio" aria-checked="false" data-v="yes">Yes</button>
+          <button type="button" class="chip" role="radio" aria-checked="false" data-v="no">No</button>
+        </div>
+        <div class="field-error">Choose Yes or No.</div>
       </div>
       <div class="skip">
         <label class="check"><input type="checkbox" id="skip"><span>I&rsquo;m only connecting my LinkedIn account. Someone else handles my targeting and messaging.</span></label>
@@ -366,7 +380,7 @@
   var lockedOrigin = false; try { lockedOrigin = String(window.origin) === 'null'; } catch (e) { lockedOrigin = true; }
 
   function blankIcp() { return { industry: '', title: '', company_size: '', location: '', revenue: '' }; }
-  var S = { step: 0, max: 0, full_name: '', email: '', company: '', skip: false, outreach_contact: '', offer: '',
+  var S = { step: 0, max: 0, full_name: '', email: '', company: '', sales_navigator: '', skip: false, outreach_contact: '', offer: '',
             message_1: '', message_2: '', follow_up_1: '', follow_up_2: '', icps: [blankIcp()], ai: 0, mi: 0, busy: false };
 
   function seq() { return S.skip ? ['about', 'connect'] : ['about', 'audience', 'messages', 'connect']; }
@@ -380,7 +394,7 @@
   function saveDraft() {
     try {
       var d = { full_name: S.full_name, email: S.email, company: S.company, message_1: S.message_1, message_2: S.message_2,
-                follow_up_1: S.follow_up_1, follow_up_2: S.follow_up_2, _skip: S.skip, _contact: S.outreach_contact,
+                follow_up_1: S.follow_up_1, follow_up_2: S.follow_up_2, _skip: S.skip, _contact: S.outreach_contact, _sn: S.sales_navigator,
                 _offer: S.offer, _step: S.step, _max: S.max, _icps: S.icps.length, _mi: S.mi, _ai: S.ai };
       S.icps.forEach(function (ic, i) { ICP_KEYS.forEach(function (k) { d[(i === 0 ? 'icp_' : 'icp' + (i + 1) + '_') + k] = ic[k]; }); });
       localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
@@ -393,6 +407,7 @@
     var str = function (v) { return typeof v === 'string' ? v : ''; };
     ['full_name', 'email', 'company', 'message_1', 'message_2', 'follow_up_1', 'follow_up_2'].forEach(function (k) { S[k] = str(d[k]); });
     S.skip = d._skip === true; S.outreach_contact = str(d._contact); S.offer = str(d._offer);
+    S.sales_navigator = (d._sn === 'yes' || d._sn === 'no') ? d._sn : '';
     var n = Math.max(1, Math.min(Number(d._icps) || 1, MAX_ICPS));
     S.icps = [];
     for (var i = 0; i < n; i++) { var ic = blankIcp(); ICP_KEYS.forEach(function (k) { ic[k] = str(d[(i === 0 ? 'icp_' : 'icp' + (i + 1) + '_') + k]); }); S.icps.push(ic); }
@@ -433,6 +448,22 @@
       box.appendChild(b); box.appendChild(document.createTextNode('?'));
     }
   });
+  function renderSn() {
+    form.querySelectorAll('#sn-choices .chip').forEach(function (b) {
+      var on = b.getAttribute('data-v') === S.sales_navigator;
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+      b.tabIndex = (on || (!S.sales_navigator && b.getAttribute('data-v') === 'yes')) ? 0 : -1;
+    });
+  }
+  form.querySelectorAll('#sn-choices .chip').forEach(function (b) {
+    b.addEventListener('click', function () { S.sales_navigator = b.getAttribute('data-v'); clrErr('sales_navigator'); renderSn(); saveDraft(); });
+    b.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      var other = form.querySelector('#sn-choices .chip:not([data-v="' + b.getAttribute('data-v') + '"])');
+      S.sales_navigator = other.getAttribute('data-v'); clrErr('sales_navigator'); renderSn(); other.focus(); saveDraft();
+    });
+  });
   $('skip').addEventListener('change', function () {
     S.skip = this.checked; $('skip-more').hidden = !S.skip;
     if (S.step > 0) S.step = 0;
@@ -446,6 +477,7 @@
     if (S.full_name.trim().length < 2) bad('full_name', 'Enter your full name.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(S.email.trim())) bad('email', 'Enter a valid email address.');
     if (!S.company.trim()) bad('company', 'Enter your company name.');
+    if (!S.sales_navigator) { setErr('sales_navigator', 'Choose Yes or No.'); ok = false; if (!first) first = form.querySelector('#sn-choices .chip'); }
     if (first) first.focus();
     return ok;
   }
@@ -648,7 +680,7 @@
       var b = document.createElement('button'); b.type = 'button'; b.className = 'linkbtn'; b.textContent = 'Edit';
       b.onclick = function () { go(seq().indexOf(target)); }; d.appendChild(b); box.appendChild(d);
     }
-    block('You', [S.full_name.trim(), S.email.trim() + ' · ' + S.company.trim()], 'about');
+    block('You', [S.full_name.trim(), S.email.trim() + ' · ' + S.company.trim(), 'LinkedIn Sales Navigator: ' + (S.sales_navigator === 'yes' ? 'Yes' : 'No')], 'about');
     if (S.skip) {
       block('Targeting and messaging', [S.outreach_contact.trim() ? 'Handled by ' + S.outreach_contact.trim() : 'Handled by someone else on your team', 'We’ll work through it with them.'], 'about');
       $('connect-lede').textContent = 'You’re down to one step: connect your LinkedIn account on a secure page.';
@@ -738,6 +770,7 @@
       message_1: S.skip ? '' : S.message_1, message_2: S.skip ? '' : S.message_2, follow_up_1: S.skip ? '' : S.follow_up_1, follow_up_2: S.skip ? '' : S.follow_up_2 };
     payload.icps = S.skip ? '[]' : JSON.stringify(S.icps.map(function (x) { var o = {}; ICP_KEYS.forEach(function (k) { o[k] = x[k].trim(); }); return o; }));
     payload.skip_details = S.skip;
+    payload.sales_navigator = S.sales_navigator === 'yes' ? 'yes' : 'no';
     try { payload.plan = new URLSearchParams(location.search).get('plan') || ''; } catch (e) { payload.plan = ''; }
     payload.outreach_contact = S.skip ? S.outreach_contact : '';
     saveDraft(); setBusy(true);
@@ -773,16 +806,17 @@
   // ---------- Start ----------
   $('start-over').addEventListener('click', function () {
     try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
-    S = { step: 0, max: 0, full_name: '', email: '', company: '', skip: false, outreach_contact: '', offer: '',
+    S = { step: 0, max: 0, full_name: '', email: '', company: '', sales_navigator: '', skip: false, outreach_contact: '', offer: '',
           message_1: '', message_2: '', follow_up_1: '', follow_up_2: '', icps: [blankIcp()], ai: 0, mi: 0, busy: false };
     ['full_name', 'email', 'company', 'outreach_contact'].forEach(function (id) { $(id).value = ''; });
-    $('skip').checked = false; $('skip-more').hidden = true; $('resume').hidden = true;
+    $('skip').checked = false; $('skip-more').hidden = true; $('resume').hidden = true; renderSn();
     go(0);
   });
   try { localStorage.removeItem('onboard-draft'); } catch (e) {}
   var had = loadDraft();
   $('full_name').value = S.full_name; $('email').value = S.email; $('company').value = S.company;
   $('outreach_contact').value = S.outreach_contact; $('skip').checked = S.skip; $('skip-more').hidden = !S.skip;
+  renderSn();
   renderTokens();
   var q0 = seq(); S.step = Math.min(S.step, q0.length - 1); S.max = Math.min(S.max, q0.length - 1);
   if (had) {
