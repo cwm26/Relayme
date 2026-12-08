@@ -95,6 +95,9 @@
   .chip.tok { background: #fff; border-color: var(--field-border); color: var(--ink); padding: 6px 12px; }
   .chip.tok::before { content: "+\00a0"; color: var(--steel); font-weight: 700; }
   .chip.tok:hover { border-color: var(--navy); }
+  .fill-label { margin: 14px 0 0; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .fill-label + .chips { margin-top: 8px; }
+  .fill-hint { margin: 10px 0 0; }
 
   /* Skip */
   .skip { margin: 4px 0 0; padding: 16px 18px; border: 1.5px dashed var(--field-border); border-radius: 12px; background: #FAFBFC; }
@@ -275,7 +278,9 @@
             <textarea id="msg-text" placeholder="Hey [First Name],&#10;&#10;"></textarea>
             <div class="field-error" id="msg-error">Write this message.</div>
           </div>
-          <div class="chips" id="tok-chips" role="group" aria-label="Insert a placeholder"></div>
+          <p class="fill-label" id="tok-label">Fill in automatically:</p>
+          <div class="chips" id="tok-chips" role="group" aria-labelledby="tok-label"></div>
+          <span class="hint fill-hint">Each one is filled in for the person you&rsquo;re messaging. If we don&rsquo;t have someone&rsquo;s industry it reads &ldquo;your industry&rdquo;, and a missing job title reads &ldquo;your position&rdquo;.</span>
           <div class="nav-inline" style="margin-top:14px"><button type="button" class="btn ghost small next-msg" id="next-msg">Next message &rarr;</button></div>
         </div>
         <aside aria-label="Message preview">
@@ -338,8 +343,13 @@
     { k: 'follow_up_1', tab: 'Follow-up', label: 'Follow-up', word: 'follow-up', hint: 'Add a little more detail or present your offer.' },
     { k: 'follow_up_2', tab: 'Final', label: 'Final follow-up', word: 'final follow-up', hint: 'A good place for your calendar link, if you have one.' }
   ];
-  var TOKENS = [['First Name', '[First Name]'], ['Company', '[Company]'], ['Position', '[Position]'], ['Industry', '[Industry]']];
-  var KNOWN = ['first name', 'last name', 'company', 'position', 'location', 'industry'];
+  // The same options, in the same order, as "Fill in automatically" in the RelayMe app. [Position] is still
+  // accepted (an older draft may have it) and means the same as [Job Title].
+  var TOKENS = [['First Name', '[First Name]'], ['Company', '[Company]'], ['Industry', '[Industry]'],
+                ['Last Name', '[Last Name]'], ['Location', '[Location]'], ['Job Title', '[Job Title]']];
+  var KNOWN = ['first name', 'last name', 'company', 'position', 'job title', 'location', 'industry'];
+  // What a person reads when we have nothing for them. Must match the workflow and the app.
+  var FALLBACK = { 'industry': 'your industry', 'job title': 'your position', 'position': 'your position' };
   var STEP_LABEL = { about: 'You', audience: 'Audience', messages: 'Messages', connect: 'Connect' };
   var STEP_TITLE = { about: 'About you', audience: 'Who you want to reach', messages: 'Your messages', connect: 'Review and connect' };
   var TYPO = { 'gmial.com': 'gmail.com', 'gmal.com': 'gmail.com', 'gamil.com': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.con': 'gmail.com',
@@ -525,8 +535,10 @@
   // ---------- Step 3: messages ----------
   function sample() {
     var ic = S.icps[0] || blankIcp();
+    var title = firstTerm(ic.title) || FALLBACK['job title'];
     return { 'first name': 'Jordan', 'last name': 'Ellis', 'company': 'Brightline Group',
-             'position': firstTerm(ic.title) || 'Owner', 'location': firstTerm(ic.location) || 'Denver, CO', 'industry': firstTerm(ic.industry) || 'Construction' };
+             'position': title, 'job title': title, 'location': firstTerm(ic.location) || 'Denver, CO',
+             'industry': firstTerm(ic.industry) || FALLBACK['industry'] };
   }
   function unknownTokens(text) {
     var out = [], m, re = /\[([^\]\n]+)\]/g;
@@ -619,7 +631,7 @@
       var v = S[m.k].trim();
       if (!v) { bad = i; msg = 'Write your ' + m.word + ', or use “Write my 4 messages” above.'; }
       else if (v.length > 5000) { bad = i; msg = 'Keep your ' + m.word + ' under 5,000 characters.'; }
-      else { var u = unknownTokens(v); if (u.length) { bad = i; msg = 'Replace ' + u[0] + ' with your own words, or use the buttons to insert a name or company.'; } }
+      else { var u = unknownTokens(v); if (u.length) { bad = i; msg = 'Replace ' + u[0] + ' with your own words, or use the buttons to insert a name, company and so on.'; } }
     });
     if (bad < 0) return true;
     S.mi = bad; renderMessages(); setErr('msg', msg); $('msg-text').focus();
