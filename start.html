@@ -109,11 +109,6 @@
   .fill-hint { margin: 10px 0 0; }
 
   /* Skip */
-  .skip { margin: 4px 0 0; padding: 16px 18px; border: 1.5px dashed var(--field-border); border-radius: 12px; background: #FAFBFC; }
-  .skip label.check { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; font-weight: 500; font-size: 15px; }
-  .skip input[type=checkbox] { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--navy); }
-  .skip .skip-more { margin-top: 14px; padding-left: 32px; }
-  .skip .skip-more label { font-weight: 600; font-size: 14px; display: block; margin-bottom: 6px; }
   .opt { color: var(--muted); font-weight: 400; }
 
   /* Audience tabs */
@@ -319,14 +314,6 @@
           <label><input type="checkbox" id="sn-offer-box"><span>I would like to receive a Sales Navigator account for 30% off the monthly rate.</span></label>
         </div>
       </div>
-      <div class="skip">
-        <label class="check"><input type="checkbox" id="skip"><span>I&rsquo;m only connecting my LinkedIn account. Someone else handles my targeting and messaging.</span></label>
-        <div class="skip-more" id="skip-more" hidden>
-          <label for="outreach_contact">Who handles your outreach? <span class="opt">(optional)</span></label>
-          <input id="outreach_contact" type="text" maxlength="200" placeholder="Name or email" autocomplete="off">
-          <p class="hint" style="margin:8px 0 0">We&rsquo;ll skip straight to connecting. We work through targeting and messaging with that person.</p>
-        </div>
-      </div>
     </section>
 
     <!-- 2. Audience -->
@@ -512,7 +499,7 @@
     S.on = defaultOn();
     if (d._on && typeof d._on === 'object') Object.keys(S.on).forEach(function (k) { if (typeof d._on[k] === 'boolean') S.on[k] = d._on[k]; });
     S.ab = d._ab !== false;
-    S.skip = d._skip === true; S.outreach_contact = str(d._contact); S.offer = str(d._offer);
+    S.skip = false; S.outreach_contact = ''; S.offer = str(d._offer);
     S.sales_navigator = (d._sn === 'yes' || d._sn === 'no') ? d._sn : '';
     S.sn_offer = d._snoffer === true && S.sales_navigator === 'no';
     var n = Math.max(1, Math.min(Number(d._icps) || 1, MAX_ICPS));
@@ -542,7 +529,7 @@
   }
 
   // ---------- Step 1: about you ----------
-  bind('full_name', 'full_name'); bind('email', 'email'); bind('company', 'company'); bind('outreach_contact', 'outreach_contact');
+  bind('full_name', 'full_name'); bind('email', 'email'); bind('company', 'company');
   $('full_name').addEventListener('input', renderSender);
   $('email').addEventListener('blur', function () {
     var v = this.value.trim(), m = v.match(/^([^\s@]+)@([^\s@]+)$/), box = $('email-suggest');
@@ -575,12 +562,6 @@
       var other = form.querySelector('#sn-choices .chip:not([data-v="' + b.getAttribute('data-v') + '"])');
       S.sales_navigator = other.getAttribute('data-v'); clrErr('sales_navigator'); renderSn(); other.focus(); saveDraft();
     });
-  });
-  $('skip').addEventListener('change', function () {
-    S.skip = this.checked; $('skip-more').hidden = !S.skip;
-    if (S.step > 0) S.step = 0;
-    S.max = Math.min(S.max, S.skip ? 1 : 3);
-    renderProgress(); renderNav(); saveDraft();
   });
 
   function vAbout() {
@@ -1048,14 +1029,13 @@
     try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
     S = { step: 0, max: 0, full_name: '', email: '', company: '', sales_navigator: '', sn_offer: false, skip: false, outreach_contact: '', offer: '',
           message_1: '', message_2: '', follow_up_1: '', follow_up_2: '', connection_message: '', on: defaultOn(), ab: true, icps: [blankIcp()], ai: 0, mk: 'message_1', busy: false };
-    ['full_name', 'email', 'company', 'outreach_contact'].forEach(function (id) { $(id).value = ''; });
-    $('skip').checked = false; $('skip-more').hidden = true; $('resume').hidden = true; renderSn();
+    ['full_name', 'email', 'company'].forEach(function (id) { $(id).value = ''; });
+    $('resume').hidden = true; renderSn();
     go(0);
   });
   try { localStorage.removeItem('onboard-draft'); } catch (e) {}
   var had = loadDraft();
   $('full_name').value = S.full_name; $('email').value = S.email; $('company').value = S.company;
-  $('outreach_contact').value = S.outreach_contact; $('skip').checked = S.skip; $('skip-more').hidden = !S.skip;
   renderSn();
   renderTokens();
   var q0 = seq(); S.step = Math.min(S.step, q0.length - 1); S.max = Math.min(S.max, q0.length - 1);
