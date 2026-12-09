@@ -210,6 +210,55 @@
     .nav .btn { flex: 1; }
     .nav .btn.ghost { flex: 0 0 auto; }
   }
+
+  /* progress panel: percent of boxes done, 25 points for each finished page */
+  .shell.gp-on { max-width: 1140px; }
+  .gp-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 30px; align-items: start; }
+  .gp-main { min-width: 0; }
+  .gp-on .progress, .gp-on .resume, .gp-on .card, .gp-on .card.wide, .gp-on .foot { max-width: none; margin-left: 0; margin-right: 0; }
+  .gp-on .msg-grid { grid-template-columns: minmax(0, 1fr); }
+  .gp-side { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 20px; }
+  .gp-card { position: relative; background: var(--navy); color: #fff; border-radius: 22px; padding: 26px; }
+  .gp-label { font-weight: 700; font-size: 13px; letter-spacing: .08em; color: #9FC0D4; }
+  .gp-top { display: flex; align-items: center; gap: 22px; margin-top: 14px; }
+  .gp-ring { position: relative; width: 120px; height: 120px; flex: none; }
+  .gp-ring svg { width: 100%; height: 100%; display: block; }
+  .gp-track { fill: none; stroke: rgba(255,255,255,.16); stroke-width: 10; }
+  .gp-arc { fill: none; stroke: #34C98A; stroke-width: 10; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 60px 60px; transition: stroke-dasharray .5s ease; }
+  .gp-pct { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 28px; }
+  .gp-text { display: flex; flex-direction: column; gap: 4px; line-height: 1.4; }
+  .gp-title { font-size: 17px; font-weight: 600; }
+  .gp-count { font-size: 14px; color: #D6E0E8; }
+  .gp-points { margin-top: 22px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.16); display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: #D6E0E8; font-weight: 600; font-size: 14px; }
+  .gp-points b { color: #fff; font-size: 30px; line-height: 1; }
+  .gp-badges-label { margin-top: 20px; }
+  .gp-badges { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+  .gp-badge { width: 66px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: 11.5px; line-height: 1.2; font-weight: 600; color: #D6E0E8; }
+  .gp-medal { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; border: 1.5px dashed rgba(255,255,255,.4); color: #9FC0D4; }
+  .gp-medal svg { width: 22px; height: 22px; }
+  .gp-badge.is-on .gp-medal { background: #F4B942; border: 0; color: var(--navy); }
+  .gp-badge.just .gp-medal { animation: gpPop .5s ease both; }
+  .gp-wink { margin: 18px 0 0; font-size: 14px; line-height: 1.45; color: #D6E0E8; }
+  .gp-toast { position: absolute; right: 22px; top: 18px; background: #F4B942; color: var(--navy); border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 15px; opacity: 0; pointer-events: none; }
+  .gp-toast.pop { animation: gpToast 1.4s ease-out both; }
+  @keyframes gpPop { 0% { transform: scale(.5); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+  @keyframes gpToast { 0% { opacity: 0; transform: translateY(8px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-30px); } }
+  @media (max-width: 900px) {
+    .gp-layout { display: flex; flex-direction: column; gap: 16px; }
+    .gp-side { display: contents; }
+    .gp-card { order: -1; width: 100%; border-radius: 16px; padding: 12px 16px; display: flex; align-items: center; gap: 14px; }
+    .gp-card .gp-label, .gp-badges-label, .gp-badges, .gp-wink { display: none; }
+    .gp-top { margin: 0; gap: 12px; flex: 1; min-width: 0; }
+    .gp-ring { width: 52px; height: 52px; }
+    .gp-pct { font-size: 14px; }
+    .gp-title { font-size: 14px; }
+    .gp-count { font-size: 12px; }
+    .gp-points { margin: 0; padding: 0; border: 0; flex-direction: column; align-items: flex-end; gap: 0; font-size: 11px; }
+    .gp-points b { font-size: 22px; }
+    .gp-toast { top: -34px; right: 16px; }
+    .gp-slot { order: 5; }
+  }
+  @media (prefers-reduced-motion: reduce) { .gp-arc { transition: none; } .gp-toast.pop { animation: none; opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 </style>
 </head>
@@ -219,9 +268,11 @@
   <a class="help" href="mailto:info@relayme.online">Stuck? <b>info@relayme.online</b></a>
 </div></header>
 
-<main class="shell">
+<main class="shell gp-on">
   <noscript><div class="card"><h1>JavaScript is needed</h1><p class="lede">This form needs JavaScript. Turn it on, or email <a href="mailto:info@relayme.online">info@relayme.online</a> and we'll set you up by hand.</p></div></noscript>
 
+<div class="gp-layout">
+<div class="gp-main">
   <div class="progress" id="progress" aria-label="Progress">
     <p class="stepline" id="stepline"></p>
     <ol class="stepper" id="stepper"></ol>
@@ -358,6 +409,26 @@
     </div>
   </form>
   <p class="foot">Your answers are saved on this device as you go.</p>
+</div>
+<aside class="gp-side" id="gp-side" aria-label="Your progress">
+  <div class="gp-card" id="gp-card">
+    <div class="gp-toast" id="gp-toast" role="status"></div>
+    <div class="gp-label">YOUR PROGRESS</div>
+    <div class="gp-top">
+      <div class="gp-ring" id="gp-ring" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="gp-track" cx="60" cy="60" r="54"></circle><circle class="gp-arc" id="gp-arc" cx="60" cy="60" r="54" stroke-dasharray="0 339.3"></circle></svg>
+        <span class="gp-pct" id="gp-pct">0%</span>
+      </div>
+      <div class="gp-text"><span class="gp-title" id="gp-title"></span><span class="gp-count" id="gp-count"></span></div>
+    </div>
+    <div class="gp-points"><span>Points banked</span><b id="gp-pts">0</b></div>
+    <div class="gp-label gp-badges-label">BADGES</div>
+    <div class="gp-badges" id="gp-badges"></div>
+    <p class="gp-wink">Sign up to see what your points get you <span role="img" aria-label="winking face">&#128521;</span></p>
+  </div>
+  <div class="gp-slot" id="gp-slot"></div>
+</aside>
+</div>
   <div class="sr" id="live" aria-live="polite"></div>
 </main>
 
@@ -799,6 +870,68 @@
     $('next-list').innerHTML = steps.map(function (s) { return '<li><b>' + esc(s[0]) + '</b><span>' + esc(s[1]) + '</span></li>'; }).join('');
   }
 
+
+  // ---------- Progress panel: a percentage of the boxes done, 25 points for each finished page ----------
+  var POINTS_EACH = 25, RING = 339.3;
+  var GP_BADGES = [['about', 'Profile'], ['audience', 'Target'], ['messages', 'Message'], ['connect', 'Connected']];
+  var CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
+  var LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>';
+  var gpBadgeEls = {}, gpToastTimer = null, gpConnected = false, gpJust = '';
+  (function () {
+    var bw = $('gp-badges');
+    GP_BADGES.forEach(function (b) {
+      var d = document.createElement('div'); d.className = 'gp-badge';
+      d.innerHTML = '<span class="gp-medal"></span><span></span>'; d.lastChild.textContent = b[1];
+      bw.appendChild(d); gpBadgeEls[b[0]] = d;
+    });
+    var pv = form.querySelector('aside[aria-label="Message preview"]');
+    if (pv) $('gp-slot').appendChild(pv);   // the live preview sits under the progress card
+  })();
+  function boxCount() {
+    var total = 4, ok = 0;
+    if (S.full_name.trim().length >= 2) ok++;
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(S.email.trim())) ok++;
+    if (S.company.trim()) ok++;
+    if (S.sales_navigator) ok++;
+    if (!S.skip) {
+      var ic = S.icps[0] || blankIcp();
+      ICP_KEYS.forEach(function (k) { total++; if (String(ic[k]).trim()) ok++; });
+      visibleMsgs().forEach(function (m) { if (!isOn(m.k)) return; total++; if (String(S[m.k]).trim()) ok++; });
+    }
+    total++; if (gpConnected) ok++;
+    return { total: total, ok: ok };
+  }
+  function gpPages() {
+    var q = seq(), done = {};
+    for (var i = 0; i < q.length - 1; i++) if (i < S.max) done[q[i]] = true;
+    if (gpConnected) done.connect = true;
+    return done;
+  }
+  function paintPanel() {
+    var c = boxCount(), pct = Math.round(c.ok / c.total * 100), done = gpPages(), pages = Object.keys(done).length;
+    var arc = $('gp-arc'); arc.setAttribute('stroke-dasharray', (RING * pct / 100) + ' ' + RING); arc.style.opacity = pct > 0 ? '1' : '0';
+    $('gp-pct').textContent = pct + '%'; $('gp-ring').setAttribute('aria-valuenow', String(pct));
+    $('gp-title').textContent = pct >= 100 ? 'All done' : pct >= 50 ? 'More than halfway' : pct > 0 ? 'Off to a good start' : 'Let’s begin';
+    $('gp-count').textContent = c.ok + ' of ' + c.total + ' boxes complete';
+    $('gp-pts').textContent = String(pages * POINTS_EACH);
+    GP_BADGES.forEach(function (b) {
+      var d = gpBadgeEls[b[0]], on = !!done[b[0]], was = d.classList.contains('is-on');
+      d.classList.toggle('is-on', on); d.firstChild.innerHTML = on ? CHECK : LOCK;
+      d.classList.toggle('just', on && !was && gpJust === b[0]);
+    });
+    $('gp-slot').hidden = !panels[2] || panels[2].hidden;
+  }
+  // "+25 points" shows only at the click that finishes a page
+  function pointsToast(key) {
+    gpJust = key || ''; paintPanel(); gpJust = '';
+    var t = $('gp-toast'); t.textContent = '+' + POINTS_EACH + ' points';
+    t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop');
+    clearTimeout(gpToastTimer); gpToastTimer = setTimeout(function () { t.classList.remove('pop'); }, 1500);
+  }
+  form.addEventListener('input', paintPanel);
+  form.addEventListener('change', paintPanel);
+  form.addEventListener('click', function () { setTimeout(paintPanel, 0); });
+
   // ---------- Navigation ----------
   function renderProgress() {
     var q = seq(), cur = S.step, ol = $('stepper'); ol.innerHTML = '';
@@ -832,7 +965,7 @@
     if (name === 'connect') renderReview();
     var p = panels.filter(function (x) { return !x.hidden; })[0];
     p.classList.remove('enter'); void p.offsetWidth; p.classList.add('enter');
-    renderProgress(); renderNav(); saveDraft();
+    renderProgress(); renderNav(); paintPanel(); saveDraft();
     say('Step ' + (i + 1) + ' of ' + q.length + ': ' + STEP_TITLE[name]);
     if (!o.silent) {
       var top = $('progress').getBoundingClientRect().top + window.pageYOffset - 12;
@@ -848,7 +981,7 @@
     var q = seq(), name = q[S.step], ok = true;
     if (name === 'about') ok = vAbout(); else if (name === 'audience') ok = vAudience(); else if (name === 'messages') ok = vMessages();
     if (!ok) return;
-    if (S.step < q.length - 1) go(S.step + 1); else send();
+    if (S.step < q.length - 1) { var finished = q[S.step]; go(S.step + 1); pointsToast(finished); } else send();
   });
 
   // ---------- Send ----------
@@ -857,7 +990,7 @@
     if (on) { goBtn.innerHTML = '<span class="spin" aria-hidden="true"></span> Preparing your secure connection…'; say('Preparing your secure LinkedIn connection.'); }
     else renderNav();
   }
-  function showSubmitError(msg) { errorBox.textContent = msg; errorBox.classList.add('show'); setBusy(false); }
+  function showSubmitError(msg) { errorBox.textContent = msg; errorBox.classList.add('show'); gpConnected = false; paintPanel(); setBusy(false); }
 
   function send() {
     errorBox.classList.remove('show');
@@ -880,7 +1013,7 @@
     payload.sales_navigator_offer = (S.sales_navigator === 'no' && S.sn_offer) ? 'yes' : '';
     try { payload.plan = new URLSearchParams(location.search).get('plan') || ''; } catch (e) { payload.plan = ''; }
     payload.outreach_contact = S.skip ? S.outreach_contact : '';
-    saveDraft(); setBusy(true);
+    saveDraft(); gpConnected = true; pointsToast('connect'); setBusy(true);
     if (lockedOrigin) return sendAsPage(payload);
     fetch(SUBMIT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { return { ok: r.ok, body: b }; }); })
