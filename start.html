@@ -150,6 +150,24 @@
   .tips li { padding-left: 18px; position: relative; }
   .tips li::before { content: ""; position: absolute; left: 3px; top: .5em; width: 6px; height: 6px; border-radius: 50%; background: var(--steel); }
   .next-msg { margin-top: 4px; }
+  .msg-ctl { display: flex; flex-wrap: wrap; gap: 12px 26px; align-items: center; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 12px; background: #F6F9FB; }
+  .msg-ctl[hidden], .msg-ctl [hidden] { display: none; }
+  .switch { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; cursor: pointer; position: relative; }
+  .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .switch .sw { width: 42px; height: 24px; border-radius: 999px; background: #A9B7C2; position: relative; flex: none; transition: background .15s; }
+  .switch .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .switch input:checked + .sw { background: var(--navy); }
+  .switch input:checked + .sw::after { transform: translateX(18px); }
+  .switch input:focus-visible + .sw { outline: 2px solid var(--steel); outline-offset: 2px; }
+  .switch input:disabled + .sw { opacity: .45; }
+  .switch input:disabled ~ .sw-text { opacity: .6; }
+  .ab { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+  .ab select { font: 500 15px/1.2 var(--font); color: var(--ink); background: #fff; border: 1.5px solid var(--field-border); border-radius: 8px; padding: 8px 10px; min-height: 40px; }
+  .ab select:disabled { opacity: .55; }
+  .msg-note { margin: -4px 0 12px; font-size: 14px; color: var(--muted); }
+  .tab.off { opacity: .65; border-style: dashed; }
+  textarea:disabled { background: #F2F5F8; color: var(--muted); cursor: not-allowed; }
+  .chip.tok:disabled { opacity: .5; cursor: not-allowed; }
 
   /* Review */
   .sum { border: 1px solid var(--rule); border-radius: 12px; margin: 0 0 12px; padding: 14px 16px; display: flex; gap: 14px; justify-content: space-between; align-items: flex-start; }
@@ -272,7 +290,7 @@
     <!-- 3. Messages -->
     <section class="panel" data-panel="messages" aria-labelledby="h-messages" hidden>
       <h1 id="h-messages" tabindex="-1">What should we say?</h1>
-      <p class="lede">Tell us what you offer and we&rsquo;ll write four starter messages. Change anything you like.</p>
+      <p class="lede">Tell us what you offer and we&rsquo;ll write starter messages. Choose which ones you want to send, and change anything you like.</p>
       <div class="offer">
         <div class="field" data-field="offer" style="margin-bottom:12px">
           <label for="offer">In one sentence, what do you offer?</label>
@@ -280,11 +298,11 @@
           <div class="field-error">Add a sentence about what you offer (a few words is enough).</div>
         </div>
         <div class="offer-row">
-          <button type="button" class="btn small" id="gen">Write my 4 messages</button>
+          <button type="button" class="btn small" id="gen">Write my messages</button>
           <span class="hint" style="margin:0">Or skip this and write them yourself below.</span>
         </div>
         <div class="confirm" id="gen-confirm" hidden>
-          <span>This replaces the four messages you have now.</span>
+          <span>This replaces the messages you have now.</span>
           <button type="button" class="btn small" id="gen-yes">Replace them</button>
           <button type="button" class="linkbtn" id="gen-no">Keep mine</button>
         </div>
@@ -292,6 +310,11 @@
       <div class="msg-grid">
         <div>
           <div class="tabs" id="msg-tabs" role="tablist" aria-label="Messages"></div>
+          <div class="msg-ctl" id="msg-ctl">
+            <label class="switch" id="msg-on-wrap"><input type="checkbox" id="msg-on" role="switch"><span class="sw" aria-hidden="true"></span><span class="sw-text" id="msg-on-label">Send this message</span></label>
+            <div class="ab" id="msg-ab"><label for="ab-select">A/B testing</label><select id="ab-select"><option value="on">On: test a second version</option><option value="off">Off: one message only</option></select></div>
+          </div>
+          <p class="msg-note" id="msg-note" hidden></p>
           <div class="field" data-field="msg" style="margin-bottom:12px">
             <label for="msg-text" id="msg-label"></label>
             <span class="hint" id="msg-hint"></span>
@@ -357,11 +380,13 @@
     { k: 'revenue', label: 'Roughly how much revenue?', ph: 'e.g. $1M–$10M per year', err: 'Add a revenue range.',
       chips: ['Under $1M', '$1M–$10M', '$10M–$50M', '$50M–$100M', '$100M+'] }
   ];
+  var NOTE_MAX = 300;
   var MSGS = [
-    { k: 'message_1', tab: 'First', label: 'First message', word: 'first message', hint: 'Short and personal. End with a question.' },
-    { k: 'message_2', tab: 'Alternate', label: 'Alternate first message', word: 'second message', hint: 'A different angle, so we can see which one gets more replies.' },
-    { k: 'follow_up_1', tab: 'Follow-up', label: 'Follow-up', word: 'follow-up', hint: 'Add a little more detail or present your offer.' },
-    { k: 'follow_up_2', tab: 'Final', label: 'Final follow-up', word: 'final follow-up', hint: 'A good place for your calendar link, if you have one.' }
+    { k: 'connection_message', tab: 'Connection note', label: 'Connection note', word: 'connection note', onLabel: 'Send a connection note', hint: 'Sent with your connection request. Keep it short: 300 characters at most.' },
+    { k: 'message_1', tab: 'Outreach', label: 'Outreach message', word: 'outreach message', onLabel: 'Send an outreach message', hint: 'Short and personal. End with a question.' },
+    { k: 'message_2', tab: 'Alternate', label: 'Alternate outreach message (B)', word: 'alternate outreach message', hint: 'A different angle, so we can see which one gets more replies.' },
+    { k: 'follow_up_1', tab: 'Follow-up', label: 'Follow-up', word: 'follow-up', onLabel: 'Send a follow-up', hint: 'Add a little more detail or present your offer.' },
+    { k: 'follow_up_2', tab: 'Final', label: 'Final follow-up', word: 'final follow-up', onLabel: 'Send a final follow-up', hint: 'A good place for your calendar link, if you have one.' }
   ];
   // The same options, in the same order, as "Fill in automatically" in the RelayMe app. [Position] is still
   // accepted (an older draft may have it) and means the same as [Job Title].
@@ -385,9 +410,10 @@
   var embedded = true; try { embedded = window.self !== window.top; } catch (e) {}
   var lockedOrigin = false; try { lockedOrigin = String(window.origin) === 'null'; } catch (e) { lockedOrigin = true; }
 
+  function defaultOn() { return { connection_message: false, message_1: true, follow_up_1: true, follow_up_2: true }; }
   function blankIcp() { return { industry: '', title: '', company_size: '', location: '', revenue: '' }; }
   var S = { step: 0, max: 0, full_name: '', email: '', company: '', sales_navigator: '', sn_offer: false, skip: false, outreach_contact: '', offer: '',
-            message_1: '', message_2: '', follow_up_1: '', follow_up_2: '', icps: [blankIcp()], ai: 0, mi: 0, busy: false };
+            message_1: '', message_2: '', follow_up_1: '', follow_up_2: '', connection_message: '', on: defaultOn(), ab: true, icps: [blankIcp()], ai: 0, mk: 'message_1', busy: false };
 
   function seq() { return S.skip ? ['about', 'connect'] : ['about', 'audience', 'messages', 'connect']; }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
@@ -400,8 +426,8 @@
   function saveDraft() {
     try {
       var d = { full_name: S.full_name, email: S.email, company: S.company, message_1: S.message_1, message_2: S.message_2,
-                follow_up_1: S.follow_up_1, follow_up_2: S.follow_up_2, _skip: S.skip, _contact: S.outreach_contact, _sn: S.sales_navigator, _snoffer: S.sn_offer,
-                _offer: S.offer, _step: S.step, _max: S.max, _icps: S.icps.length, _mi: S.mi, _ai: S.ai };
+                follow_up_1: S.follow_up_1, follow_up_2: S.follow_up_2, connection_message: S.connection_message, _on: S.on, _ab: S.ab, _skip: S.skip, _contact: S.outreach_contact, _sn: S.sales_navigator, _snoffer: S.sn_offer,
+                _offer: S.offer, _step: S.step, _max: S.max, _icps: S.icps.length, _mk: S.mk, _ai: S.ai };
       S.icps.forEach(function (ic, i) { ICP_KEYS.forEach(function (k) { d[(i === 0 ? 'icp_' : 'icp' + (i + 1) + '_') + k] = ic[k]; }); });
       localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
     } catch (e) {}
@@ -411,14 +437,17 @@
     try { d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (e) {}
     if (!d || typeof d !== 'object') return false;
     var str = function (v) { return typeof v === 'string' ? v : ''; };
-    ['full_name', 'email', 'company', 'message_1', 'message_2', 'follow_up_1', 'follow_up_2'].forEach(function (k) { S[k] = str(d[k]); });
+    ['full_name', 'email', 'company', 'message_1', 'message_2', 'follow_up_1', 'follow_up_2', 'connection_message'].forEach(function (k) { S[k] = str(d[k]); });
+    S.on = defaultOn();
+    if (d._on && typeof d._on === 'object') Object.keys(S.on).forEach(function (k) { if (typeof d._on[k] === 'boolean') S.on[k] = d._on[k]; });
+    S.ab = d._ab !== false;
     S.skip = d._skip === true; S.outreach_contact = str(d._contact); S.offer = str(d._offer);
     S.sales_navigator = (d._sn === 'yes' || d._sn === 'no') ? d._sn : '';
     S.sn_offer = d._snoffer === true && S.sales_navigator === 'no';
     var n = Math.max(1, Math.min(Number(d._icps) || 1, MAX_ICPS));
     S.icps = [];
     for (var i = 0; i < n; i++) { var ic = blankIcp(); ICP_KEYS.forEach(function (k) { ic[k] = str(d[(i === 0 ? 'icp_' : 'icp' + (i + 1) + '_') + k]); }); S.icps.push(ic); }
-    S.ai = 0; S.mi = Math.max(0, Math.min(Number(d._mi) || 0, 3));
+    S.ai = 0; S.mk = MSGS.some(function (m) { return m.k === d._mk; }) ? d._mk : 'message_1';
     S.max = Math.max(0, Number(d._max) || 0); S.step = Math.max(0, Number(d._step) || 0);
     var any = S.full_name || S.email || S.company || S.offer || S.message_1 || S.icps.some(function (ic) { return ICP_KEYS.some(function (k) { return ic[k]; }); });
     return !!any;
@@ -589,23 +618,63 @@
     while ((m = re.exec(text)) !== null) if (KNOWN.indexOf(m[1].trim().toLowerCase()) === -1) out.push(m[0]);
     return out;
   }
+  // Which messages exist and which are switched on. The connection note only exists for people with
+  // Sales Navigator; for anyone else it is never shown, written or sent, whatever was toggled before.
+  function snYes() { return S.sales_navigator === 'yes'; }
+  function isOn(k) {
+    if (k === 'connection_message') return snYes() && S.on.connection_message;
+    if (k === 'message_1') return S.on.message_1;
+    if (k === 'message_2') return S.on.message_1 && S.ab;
+    if (k === 'follow_up_1') return S.on.follow_up_1;
+    return S.on.follow_up_1 && S.on.follow_up_2;
+  }
+  function visibleMsgs() {
+    return MSGS.filter(function (m) {
+      if (m.k === 'connection_message') return snYes();
+      if (m.k === 'message_2') return S.on.message_1 && S.ab;
+      return true;
+    });
+  }
+  function msgByKey(k) { return MSGS.filter(function (m) { return m.k === k; })[0]; }
   function renderMessages() {
+    var vis = visibleMsgs();
+    if (!vis.some(function (m) { return m.k === S.mk; })) S.mk = 'message_1';
     var tabs = $('msg-tabs'); tabs.innerHTML = '';
-    MSGS.forEach(function (m, i) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'tab'; b.setAttribute('role', 'tab');
-      b.setAttribute('aria-selected', i === S.mi ? 'true' : 'false');
-      var dot = document.createElement('span'); dot.className = 'dotf' + (S[m.k].trim() ? ' on' : '');
-      b.appendChild(dot); b.appendChild(document.createTextNode(m.tab));
-      b.onclick = function () { S.mi = i; renderMessages(); saveDraft(); };
+    vis.forEach(function (m) {
+      var on = isOn(m.k);
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'tab' + (on ? '' : ' off'); b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', m.k === S.mk ? 'true' : 'false');
+      var dot = document.createElement('span'); dot.className = 'dotf' + (on && S[m.k].trim() ? ' on' : '');
+      b.appendChild(dot); b.appendChild(document.createTextNode(m.tab + (on ? '' : ' · Off')));
+      b.onclick = function () { S.mk = m.k; renderMessages(); saveDraft(); };
       tabs.appendChild(b);
     });
-    var m = MSGS[S.mi], ta = $('msg-text');
+    var m = msgByKey(S.mk), ta = $('msg-text'), on = isOn(m.k);
     $('msg-label').textContent = m.label; $('msg-hint').textContent = m.hint;
-    ta.value = S[m.k]; clrErr('msg'); autosize();
-    $('next-msg').hidden = S.mi >= MSGS.length - 1;
+    ta.value = S[m.k]; ta.disabled = !on; clrErr('msg'); autosize();
+    // On / Off switch (the alternate message is switched by the A/B setting instead)
+    var isAlt = m.k === 'message_2';
+    $('msg-on-wrap').hidden = isAlt;
+    $('msg-on').checked = !!S.on[m.k]; $('msg-on').disabled = m.k === 'follow_up_2' && !S.on.follow_up_1;
+    $('msg-on-label').textContent = m.onLabel || '';
+    var isOutreach = m.k === 'message_1' || isAlt;
+    $('msg-ab').hidden = !isOutreach;
+    $('ab-select').value = S.ab ? 'on' : 'off'; $('ab-select').disabled = !S.on.message_1;
+    $('msg-ctl').hidden = false;
+    var note = '';
+    if (m.k === 'follow_up_2' && !S.on.follow_up_1) note = 'Turn on the follow-up first to add a final follow-up.';
+    else if (!on && !isAlt) note = 'This message is off, so it won’t be sent. Your words are kept if you turn it back on.';
+    else if (m.k === 'connection_message') note = 'Sent with your Sales Navigator connection requests. ' + NOTE_MAX + ' characters at most.';
+    else if (m.k === 'message_1' && S.on.message_1 && !S.ab) note = 'A/B testing is off, so everyone gets this message. Turn it on to try a second version.';
+    $('msg-note').hidden = !note; $('msg-note').textContent = note;
+    document.querySelectorAll('#tok-chips .chip').forEach(function (c) { c.disabled = !on; });
+    var idx = vis.indexOf(m);
+    $('next-msg').hidden = idx >= vis.length - 1;
     $('offer').value = S.offer;
     renderPreview();
   }
+  $('msg-on').addEventListener('change', function () { S.on[S.mk] = this.checked; clrErr('msg'); renderMessages(); saveDraft(); });
+  $('ab-select').addEventListener('change', function () { S.ab = this.value === 'on'; clrErr('msg'); renderMessages(); saveDraft(); });
   function renderTokens() {
     var box = $('tok-chips'); box.innerHTML = '';
     TOKENS.forEach(function (t) {
@@ -626,6 +695,7 @@
     $('pv-name').textContent = n || 'You'; $('pv-avatar').textContent = n ? n.charAt(0).toUpperCase() : 'Y';
     $('pv-to').textContent = 'to Jordan Ellis';
     $('pv-sub').textContent = 'Shown with a sample person: Jordan, ' + SMP.position + ' at ' + SMP.company + '.';
+    if (!isOn(S.mk)) { $('pv-bubble').innerHTML = '<span class="empty">This message is off, so it won’t be sent.</span>'; return; }
     $('pv-bubble').innerHTML = text.trim()
       ? esc(text).replace(/\[([^\]\n]+)\]/g, function (m0, inner) {
           var key = inner.trim().toLowerCase();
@@ -634,13 +704,16 @@
       : '<span class="empty">Start typing to see your message here.</span>';
   }
   function onMsgInput() {
-    var m = MSGS[S.mi]; S[m.k] = $('msg-text').value; clrErr('msg'); autosize(); renderPreview();
-    var dots = $('msg-tabs').querySelectorAll('.dotf'); if (dots[S.mi]) dots[S.mi].className = 'dotf' + (S[m.k].trim() ? ' on' : '');
+    var m = msgByKey(S.mk); S[m.k] = $('msg-text').value; clrErr('msg'); autosize(); renderPreview();
+    var dots = $('msg-tabs').querySelectorAll('.dotf'), at = visibleMsgs().indexOf(m); if (dots[at]) dots[at].className = 'dotf' + (S[m.k].trim() ? ' on' : '');
     saveDraft();
   }
   $('msg-text').addEventListener('input', onMsgInput);
   $('msg-text').addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); form.requestSubmit(); } });
-  $('next-msg').addEventListener('click', function () { S.mi = Math.min(S.mi + 1, MSGS.length - 1); renderMessages(); saveDraft(); $('msg-text').focus(); });
+  $('next-msg').addEventListener('click', function () {
+    var vis = visibleMsgs(), at = vis.indexOf(msgByKey(S.mk)); S.mk = vis[Math.min(at + 1, vis.length - 1)].k; renderMessages(); saveDraft();
+    if (!$('msg-text').disabled) $('msg-text').focus();
+  });
   $('offer').addEventListener('input', function () { S.offer = this.value; clrErr('offer'); saveDraft(); });
   $('offer').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('gen').click(); } });
 
@@ -648,6 +721,7 @@
   function starters() {
     var o = sentence(S.offer), me = firstName(), sign = me ? '\n\n' + me : '';
     return {
+      connection_message: 'Hi [First Name], I came across [Company] and would like to connect.',
       message_1: 'Hey [First Name],\n\nI came across [Company] and thought this might be relevant. ' + o + '\n\nWorth a quick conversation?' + sign,
       message_2: 'Hi [First Name],\n\nI’ll keep this short. ' + o + '\n\nIf that’s on your radar at [Company], I’d be glad to share how it works. Open to a short chat?' + sign,
       follow_up_1: 'Hey [First Name],\n\nFollowing up in case my last message got buried. ' + o + '\n\nHappy to send a few details if that would help.' + sign,
@@ -655,30 +729,35 @@
     };
   }
   function fillStarters() {
-    var s = starters(); MSGS.forEach(function (m) { S[m.k] = s[m.k]; });
-    S.mi = 0; $('gen-confirm').hidden = true; renderMessages(); saveDraft();
-    say('Four starter messages written. You can edit any of them.');
-    $('msg-text').focus();
+    var s = starters(); MSGS.forEach(function (m) { if (m.k !== 'connection_message' || snYes()) S[m.k] = s[m.k]; });
+    S.mk = visibleMsgs()[0].k; $('gen-confirm').hidden = true; renderMessages(); saveDraft();
+    say('Starter messages written. You can edit any of them.');
+    if (!$('msg-text').disabled) $('msg-text').focus();
   }
   $('gen').addEventListener('click', function () {
     if (S.offer.trim().length < 8) { setErr('offer'); $('offer').focus(); return; }
-    var have = MSGS.some(function (m) { return S[m.k].trim(); });
+    var have = visibleMsgs().some(function (m) { return S[m.k].trim(); });
     if (have) { $('gen-confirm').hidden = false; $('gen-yes').focus(); } else fillStarters();
   });
   $('gen-yes').addEventListener('click', fillStarters);
   $('gen-no').addEventListener('click', function () { $('gen-confirm').hidden = true; $('gen').focus(); });
 
   function vMessages() {
-    var bad = -1, msg = '';
-    MSGS.forEach(function (m, i) {
-      if (bad > -1) return;
+    if (!S.on.message_1 && !S.on.follow_up_1) {
+      S.mk = 'message_1'; renderMessages(); setErr('msg', 'Turn on at least one message: the outreach message or the follow-up.'); $('msg-on').focus();
+      return false;
+    }
+    var bad = '', msg = '';
+    visibleMsgs().forEach(function (m) {
+      if (bad || !isOn(m.k)) return;
       var v = S[m.k].trim();
-      if (!v) { bad = i; msg = 'Write your ' + m.word + ', or use “Write my 4 messages” above.'; }
-      else if (v.length > 5000) { bad = i; msg = 'Keep your ' + m.word + ' under 5,000 characters.'; }
-      else { var u = unknownTokens(v); if (u.length) { bad = i; msg = 'Replace ' + u[0] + ' with your own words, or use the buttons to insert a name, company and so on.'; } }
+      if (!v) { bad = m.k; msg = m.k === 'connection_message' ? 'Write your connection note, or turn it off.' : 'Write your ' + m.word + ', turn it off, or use “Write my messages” above.'; }
+      else if (m.k === 'connection_message' && v.length > NOTE_MAX) { bad = m.k; msg = 'Keep your connection note under ' + NOTE_MAX + ' characters (it is ' + v.length + ').'; }
+      else if (v.length > 5000) { bad = m.k; msg = 'Keep your ' + m.word + ' under 5,000 characters.'; }
+      else { var u = unknownTokens(v); if (u.length) { bad = m.k; msg = 'Replace ' + u[0] + ' with your own words, or use the buttons to insert a name, company and so on.'; } }
     });
-    if (bad < 0) return true;
-    S.mi = bad; renderMessages(); setErr('msg', msg); $('msg-text').focus();
+    if (!bad) return true;
+    S.mk = bad; renderMessages(); setErr('msg', msg); $('msg-text').focus();
     return false;
   }
 
@@ -701,8 +780,15 @@
       block(S.icps.length > 1 ? 'Audiences (' + S.icps.length + ')' : 'Audience', S.icps.map(function (ic, i) {
         return (S.icps.length > 1 ? (i + 1) + '. ' : '') + [ic.industry, ic.title].filter(Boolean).join(' · ') + (ic.location ? ' · ' + ic.location : '');
       }), 'audience');
-      var snip = S.message_1.trim().replace(/\s+/g, ' '); if (snip.length > 120) snip = snip.slice(0, 119) + '…';
-      block('Messages', ['4 messages written', '“' + snip + '”'], 'messages');
+      var lines = [];
+      if (snYes()) lines.push('Connection note: ' + (isOn('connection_message') ? 'on' : 'off'));
+      lines.push('Outreach message: ' + (S.on.message_1 ? 'on' + (S.ab ? ', A/B test' : '') : 'off'));
+      lines.push('Follow-up: ' + (S.on.follow_up_1 ? 'on' : 'off'));
+      lines.push('Final follow-up: ' + (isOn('follow_up_2') ? 'on' : 'off'));
+      var first = S.on.message_1 ? S.message_1 : S.follow_up_1;
+      var snip = first.trim().replace(/\s+/g, ' '); if (snip.length > 120) snip = snip.slice(0, 119) + '…';
+      if (snip) lines.push('“' + snip + '”');
+      block('Messages', lines, 'messages');
       $('connect-lede').textContent = 'One last look, then connect your LinkedIn account on a secure page.';
     }
     var steps = [
@@ -780,7 +866,14 @@
     var ic = S.skip ? blankIcp() : S.icps[0];
     var payload = { full_name: S.full_name, email: S.email, company: S.company,
       icp_industry: ic.industry, icp_title: ic.title, icp_company_size: ic.company_size, icp_location: ic.location, icp_revenue: ic.revenue,
-      message_1: S.skip ? '' : S.message_1, message_2: S.skip ? '' : S.message_2, follow_up_1: S.skip ? '' : S.follow_up_1, follow_up_2: S.skip ? '' : S.follow_up_2 };
+      message_1: S.skip || !isOn('message_1') ? '' : S.message_1, message_2: S.skip || !isOn('message_2') ? '' : S.message_2,
+      follow_up_1: S.skip || !isOn('follow_up_1') ? '' : S.follow_up_1, follow_up_2: S.skip || !isOn('follow_up_2') ? '' : S.follow_up_2 };
+    // Which messages to send. The connection note is only ever sent for people who answered Yes to Sales Navigator.
+    var yn = function (v) { return v ? 'yes' : 'no'; };
+    payload.message_1_on = yn(S.on.message_1); payload.follow_up_1_on = yn(S.on.follow_up_1); payload.follow_up_2_on = yn(isOn('follow_up_2'));
+    payload.ab_test = yn(isOn('message_2'));
+    payload.connection_message_on = yn(!S.skip && isOn('connection_message'));
+    payload.connection_message = (!S.skip && isOn('connection_message')) ? S.connection_message.trim() : '';
     payload.icps = S.skip ? '[]' : JSON.stringify(S.icps.map(function (x) { var o = {}; ICP_KEYS.forEach(function (k) { o[k] = x[k].trim(); }); return o; }));
     payload.skip_details = S.skip;
     payload.sales_navigator = S.sales_navigator === 'yes' ? 'yes' : 'no';
@@ -821,7 +914,7 @@
   $('start-over').addEventListener('click', function () {
     try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
     S = { step: 0, max: 0, full_name: '', email: '', company: '', sales_navigator: '', sn_offer: false, skip: false, outreach_contact: '', offer: '',
-          message_1: '', message_2: '', follow_up_1: '', follow_up_2: '', icps: [blankIcp()], ai: 0, mi: 0, busy: false };
+          message_1: '', message_2: '', follow_up_1: '', follow_up_2: '', connection_message: '', on: defaultOn(), ab: true, icps: [blankIcp()], ai: 0, mk: 'message_1', busy: false };
     ['full_name', 'email', 'company', 'outreach_contact'].forEach(function (id) { $(id).value = ''; });
     $('skip').checked = false; $('skip-more').hidden = true; $('resume').hidden = true; renderSn();
     go(0);
