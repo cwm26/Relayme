@@ -677,8 +677,9 @@
     if (k === 'connection_message') return snYes() && S.on.connection_message;
     if (k === 'message_1') return S.on.message_1;
     if (k === 'message_2') return S.on.message_1 && S.ab;
-    if (k === 'follow_up_1') return S.on.follow_up_1;
-    return S.on.follow_up_1 && S.on.follow_up_2;
+    // A follow-up can only be sent after an outreach message, so both follow-ups need it on.
+    if (k === 'follow_up_1') return S.on.message_1 && S.on.follow_up_1;
+    return S.on.message_1 && S.on.follow_up_1 && S.on.follow_up_2;
   }
   function visibleMsgs() {
     return MSGS.filter(function (m) {
@@ -707,14 +708,16 @@
     // On / Off switch (the alternate message is switched by the A/B setting instead)
     var isAlt = m.k === 'message_2';
     $('msg-on-wrap').hidden = isAlt;
-    $('msg-on').checked = !!S.on[m.k]; $('msg-on').disabled = m.k === 'follow_up_2' && !S.on.follow_up_1;
+    var needsOutreach = (m.k === 'follow_up_1' || m.k === 'follow_up_2') && !S.on.message_1;
+    $('msg-on').checked = !!S.on[m.k] && !needsOutreach; $('msg-on').disabled = needsOutreach || (m.k === 'follow_up_2' && !S.on.follow_up_1);
     $('msg-on-label').textContent = m.onLabel || '';
     var isOutreach = m.k === 'message_1' || isAlt;
     $('msg-ab').hidden = !isOutreach;
     $('ab-select').value = S.ab ? 'on' : 'off'; $('ab-select').disabled = !S.on.message_1;
     $('msg-ctl').hidden = false;
     var note = '';
-    if (m.k === 'follow_up_2' && !S.on.follow_up_1) note = 'Turn on the follow-up first to add a final follow-up.';
+    if (needsOutreach) note = 'Turn on the outreach message first. A follow-up can only be sent after it.';
+    else if (m.k === 'follow_up_2' && !S.on.follow_up_1) note = 'Turn on the follow-up first to add a final follow-up.';
     else if (!on && !isAlt) note = 'This message is off, so it won’t be sent. Your words are kept if you turn it back on.';
     else if (m.k === 'connection_message') note = 'Sent with your Sales Navigator connection requests. ' + NOTE_MAX + ' characters at most.';
     else if (m.k === 'message_1' && S.on.message_1 && !S.ab) note = 'A/B testing is off, so everyone gets this message. Turn it on to try a second version.';
@@ -795,8 +798,8 @@
   $('gen-no').addEventListener('click', function () { $('gen-confirm').hidden = true; $('gen').focus(); });
 
   function vMessages() {
-    if (!S.on.message_1 && !S.on.follow_up_1) {
-      S.mk = 'message_1'; renderMessages(); setErr('msg', 'Turn on at least one message: the outreach message or the follow-up.'); $('msg-on').focus();
+    if (!S.on.message_1) {
+      S.mk = 'message_1'; renderMessages(); setErr('msg', 'Turn on the outreach message. A follow-up can only be sent after it.'); $('msg-on').focus();
       return false;
     }
     var bad = '', msg = '';
@@ -835,7 +838,7 @@
       var lines = [];
       if (snYes()) lines.push('Connection note: ' + (isOn('connection_message') ? 'on' : 'off'));
       lines.push('Outreach message: ' + (S.on.message_1 ? 'on' + (S.ab ? ', A/B test' : '') : 'off'));
-      lines.push('Follow-up: ' + (S.on.follow_up_1 ? 'on' : 'off'));
+      lines.push('Follow-up: ' + (isOn('follow_up_1') ? 'on' : 'off'));
       lines.push('Final follow-up: ' + (isOn('follow_up_2') ? 'on' : 'off'));
       var first = S.on.message_1 ? S.message_1 : S.follow_up_1;
       var snip = first.trim().replace(/\s+/g, ' '); if (snip.length > 120) snip = snip.slice(0, 119) + '…';
@@ -984,7 +987,7 @@
       follow_up_1: S.skip || !isOn('follow_up_1') ? '' : S.follow_up_1, follow_up_2: S.skip || !isOn('follow_up_2') ? '' : S.follow_up_2 };
     // Which messages to send. The connection note is only ever sent for people who answered Yes to Sales Navigator.
     var yn = function (v) { return v ? 'yes' : 'no'; };
-    payload.message_1_on = yn(S.on.message_1); payload.follow_up_1_on = yn(S.on.follow_up_1); payload.follow_up_2_on = yn(isOn('follow_up_2'));
+    payload.message_1_on = yn(S.on.message_1); payload.follow_up_1_on = yn(isOn('follow_up_1')); payload.follow_up_2_on = yn(isOn('follow_up_2'));
     payload.ab_test = yn(isOn('message_2'));
     payload.connection_message_on = yn(!S.skip && isOn('connection_message'));
     payload.connection_message = (!S.skip && isOn('connection_message')) ? S.connection_message.trim() : '';
